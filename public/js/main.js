@@ -12,16 +12,7 @@ let precomputedPalettes = {};
 let scrollOffset = 70;
 
 function getStoredFavourites() {
-    if (!localStorage.getItem("imageHueUrl")) {
-        return [];
-    }
-
-    try {
-        const parsed = JSON.parse(localStorage.getItem("imageHueUrl"));
-        return Array.isArray(parsed) ? parsed : [];
-    } catch (error) {
-        return [];
-    }
+    return window.parseStoredFavourites();
 }
 
 function fetchLocalImages() {
@@ -85,21 +76,16 @@ function createImageCard(url, options) {
     const lazy = options && options.lazy;
     let item = document.createElement('div');
     item.className = 'item group relative m-0 w-auto animate-slide-up rounded-[18px] bg-surface p-2.5 shadow-card';
-    item.innerHTML = `
-                <img alt="Curated photo color palette" width="400" height="300" decoding="async" class="w-full rounded-[6px]"/>
-                ${window.getColorPanelHtml()}
-                <div class="favourite absolute top-2.5 right-2.5 hidden h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-surface opacity-0 transition-all duration-300 group-hover:flex group-hover:opacity-100" onclick="addRemoveFavourites(event)" aria-label="Save palette to favourites" role="button" tabindex="0">
-                    <svg class="h-4 w-4" viewBox="0 0 14.231 12.094" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                        <g transform="translate(-1.999 -4)">
-                        <g transform="translate(1.999 4)" data-name="Layer 2">
-                        <path transform="translate(-1.999 -4)" d="M9.114,16.095a.711.711,0,0,1-.505-.206L3.081,10.353A3.723,3.723,0,1,1,8.346,5.089l.768.768.768-.768a3.723,3.723,0,1,1,5.265,5.265L9.619,15.888A.711.711,0,0,1,9.114,16.095ZM5.713,5.423a2.277,2.277,0,0,0-1.622.669,2.305,2.305,0,0,0,0,3.251l5.023,5.03,5.023-5.03a2.305,2.305,0,0,0,0-3.251,2.362,2.362,0,0,0-3.244,0L9.619,7.372a.711.711,0,0,1-1.01,0L7.335,6.092a2.277,2.277,0,0,0-1.622-.669Z" fill="#202428"/>
-                        </g>
-                        </g>
-                    </svg>
-                </div>
-            `;
 
-    let img = item.children[0];
+    let img = document.createElement('img');
+    img.alt = 'Curated photo color palette';
+    img.width = 400;
+    img.height = 300;
+    img.decoding = 'async';
+    img.className = 'w-full rounded-[6px]';
+    item.appendChild(img);
+    item.appendChild(window.createColorPanelElement());
+    item.appendChild(window.createHomeFavouriteButton());
     img.setAttribute("crossorigin", "anonymous");
     if (lazy) {
         img.setAttribute("loading", "lazy");
@@ -129,7 +115,7 @@ function fillPalette(colors, colorElements) {
     for (let i = 0; i < colorElements.length; i++) {
         const color = colorElements[i];
         color.style.backgroundColor = `rgb(${colors[i][0]}, ${colors[i][1]}, ${colors[i][2]})`;
-        color.children[0].innerHTML = "<span>" + rgbToHex(colors[i][0], colors[i][1], colors[i][2]) + "</span>";
+        window.setSwatchLabel(color, rgbToHex(colors[i][0], colors[i][1], colors[i][2]));
     }
 }
 
@@ -160,9 +146,9 @@ function onColorClick(e) {
 
     let hexColor = rgbToHex(rgbColor.red, rgbColor.green, rgbColor.blue);
     copyToClipboard(hexColor);
-    colorElement.children[0].innerHTML = "<span>Copied</span>";
+    window.setSwatchLabel(colorElement, 'Copied');
     setTimeout(() => {
-        colorElement.children[0].innerHTML = "<span>" + hexColor + "</span>";
+        window.setSwatchLabel(colorElement, hexColor);
     }, 2000);
 }
 
@@ -231,13 +217,17 @@ function addRemoveFavourites(event) {
     }
 
     let colorPalette = event.currentTarget.parentElement.children[1];
-    favouriteImages.push({
+    var favouriteEntry = window.sanitizeFavouriteEntry({
         url: imageUrl,
         color1: colorPalette.children[0].style.backgroundColor,
         color2: colorPalette.children[1].style.backgroundColor,
         color3: colorPalette.children[2].style.backgroundColor,
         color4: colorPalette.children[3].style.backgroundColor,
     });
+    if (!favouriteEntry) {
+        return;
+    }
+    favouriteImages.push(favouriteEntry);
     event.currentTarget.classList.add("added");
     localStorage.setItem("imageHueUrl", JSON.stringify(favouriteImages));
 }
