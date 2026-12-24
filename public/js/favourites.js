@@ -7,16 +7,7 @@ let flag = true;
 let favouriteImages = [];
 
 function getStoredFavourites() {
-    if (!localStorage.getItem("imageHueUrl")) {
-        return [];
-    }
-
-    try {
-        const parsed = JSON.parse(localStorage.getItem("imageHueUrl"));
-        return Array.isArray(parsed) ? parsed : [];
-    } catch (error) {
-        return [];
-    }
+    return window.parseStoredFavourites();
 }
 
 function updateEmptyState() {
@@ -39,25 +30,29 @@ function loadImages() {
 loadImages();
 
 function createImage(index, imageProperties) {
+    if (!window.sanitizeFavouriteEntry(imageProperties)) {
+        return;
+    }
 
     let item = document.createElement('div');
     item.className = 'item' + imagesSetsLoaded + '' + index + ' item group relative m-0 w-auto animate-slide-up rounded-[18px] bg-surface p-2.5 shadow-card';
-    item.innerHTML = `
-                <img src="${imageProperties.url}" alt="Saved photo color palette" width="400" height="300" loading="lazy" decoding="async" class="w-full rounded-[6px]"/>
-                ${window.getColorPanelHtml({ className: 'color-panel' + index })}
-                <div class="favourite close absolute top-4 right-4 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-surface" onclick="removeFavourites(event)" aria-label="Remove palette from favourites" role="button" tabindex="0">
-                    <svg class="h-3 w-3" viewBox="0 0 12.012 12.01" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                        <g transform="translate(-5.994 -5.996)">
-                        <g data-name="Layer 2">
-                        <path d="M13.41,12l4.3-4.29a1,1,0,1,0-1.42-1.42L12,10.59,7.71,6.29A1,1,0,0,0,6.29,7.71L10.59,12l-4.3,4.29a1,1,0,1,0,1.42,1.42L12,13.41l4.29,4.3a1,1,0,1,0,1.42-1.42Z" fill="#111" data-name="close"/>
-                        </g>
-                        </g>
-                    </svg>
-                </div>
-            
-            `
+
+    let img = document.createElement('img');
+    img.alt = 'Saved photo color palette';
+    img.width = 400;
+    img.height = 300;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.className = 'w-full rounded-[6px]';
+    img.src = imageProperties.url;
+    img.setAttribute('crossorigin', 'anonymous');
+
+    item.appendChild(img);
+    item.appendChild(
+        window.createColorPanelElement({ className: 'color-panel' + index })
+    );
+    item.appendChild(window.createFavouritesRemoveButton());
     imageContainer.appendChild(item);
-    item.children[0].setAttribute("crossorigin", "anonymous");
 
     const color1 = item.children[0].nextElementSibling.children[0];
     const color2 = item.children[0].nextElementSibling.children[1];
@@ -75,10 +70,10 @@ function createImage(index, imageProperties) {
     const color3Hex = rgbToHex(getRGB(color3.style.backgroundColor).red, getRGB(color3.style.backgroundColor).green, getRGB(color3.style.backgroundColor).blue);
     const color4Hex = rgbToHex(getRGB(color4.style.backgroundColor).red, getRGB(color4.style.backgroundColor).green, getRGB(color4.style.backgroundColor).blue);
 
-    color1.children[0].innerHTML = "<span>" + color1Hex + "</span>";
-    color2.children[0].innerHTML = "<span>" + color2Hex + "</span>";
-    color3.children[0].innerHTML = "<span>" + color3Hex + "</span>";
-    color4.children[0].innerHTML = "<span>" + color4Hex + "</span>";
+    window.setSwatchLabel(color1, color1Hex);
+    window.setSwatchLabel(color2, color2Hex);
+    window.setSwatchLabel(color3, color3Hex);
+    window.setSwatchLabel(color4, color4Hex);
     // findColors(item);
 
 }
@@ -94,9 +89,9 @@ function onColorClick(e) {
 
     let hexColor = rgbToHex(rgbColor.red, rgbColor.green, rgbColor.blue);
     copyToClipboard(hexColor);
-    colorElement.children[0].innerHTML = "<span>Copied</span>";
+    window.setSwatchLabel(colorElement, 'Copied');
     setTimeout(() => {
-        colorElement.children[0].innerHTML = "<span>" + hexColor + "</span>";
+        window.setSwatchLabel(colorElement, hexColor);
     }, 4000);
 
 
